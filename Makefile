@@ -60,9 +60,11 @@ $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(TARGET): $(CORE_OBJS) $(BUILD_DIR)/main.o
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BUILD_DIR)/main.o: $(SRC_DIR)/main.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Unit test runners
@@ -89,7 +91,7 @@ unit-tests: dirs $(BIN_DIR)/test_vm $(BIN_DIR)/test_optimizer $(BIN_DIR)/test_ji
 	@$(BIN_DIR)/test_ring_buffer
 	@echo "All C unit tests passed cleanly."
 
-integration-tests:
+integration-tests: $(TARGET)
 	@echo "=== Running Integration Tests ==="
 	@python3 -m unittest discover -s tests/integration -p "test_*.py"
 	@python3 -m unittest discover -s tests/regression -p "test_*.py"
