@@ -69,18 +69,23 @@ $(BUILD_DIR)/main.o: $(SRC_DIR)/main.c
 
 # Unit test runners
 $(BIN_DIR)/test_vm: $(CORE_OBJS) tests/unit/test_vm.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BIN_DIR)/test_optimizer: $(CORE_OBJS) tests/unit/test_optimizer.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BIN_DIR)/test_jit: $(CORE_OBJS) tests/unit/test_jit.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BIN_DIR)/test_ring_buffer: $(CORE_OBJS) tests/unit/test_ring_buffer.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BIN_DIR)/bench_vm: $(CORE_OBJS) bench/bench_vm.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 unit-tests: dirs $(BIN_DIR)/test_vm $(BIN_DIR)/test_optimizer $(BIN_DIR)/test_jit $(BIN_DIR)/test_ring_buffer
