@@ -6,7 +6,7 @@
 static void print_usage(const char *prog_name) {
     printf("Obelisk: Deterministic Transactional Database & Optimizing JIT Substrate (v%s)\n\n", OBELISK_VERSION_STRING);
     printf("Usage:\n");
-    printf("  %s run <file.bf> [--tier=0|1|2] [--steps=N]      Execute Brainfuck source\n", prog_name);
+    printf("  %s run <file.bf> [--tier=0|1|2]                  Execute Brainfuck source\n", prog_name);
     printf("  %s server [--port=PORT] [--tier=0|1|2]           Launch transactional TCP server daemon\n", prog_name);
     printf("  %s transpile <file.bf> [-o output.c]             Transpile Brainfuck to optimized C code\n", prog_name);
     printf("  %s optimize <file.bf>                            Run SSA optimizer and display statistics\n", prog_name);
@@ -106,6 +106,9 @@ int main(int argc, char **argv) {
                 tier = OBELISK_TIER_OPTIMIZED;
             } else if (strcmp(argv[i], "--tier=2") == 0) {
                 tier = OBELISK_TIER_JIT;
+            } else {
+                fprintf(stderr, "Error: Unsupported run option: %s\n", argv[i]);
+                return 1;
             }
         }
 
