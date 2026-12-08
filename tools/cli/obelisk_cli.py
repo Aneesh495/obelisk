@@ -59,8 +59,10 @@ def run_repl(host: str, port: int):
         client.connect()
         print(f"{GREEN}Connected to Obelisk instance at {host}:{port}{RESET}\n")
     except Exception as e:
-        print(f"{RED}Error connecting to {host}:{port}: {e}{RESET}")
-        print("Ensure the server daemon is running via 'bin/obelisk server'.\n")
+        print(f"{RED}Error connecting to {host}:{port}: {e}{RESET}", file=sys.stderr)
+        print("Ensure the server daemon is running via 'bin/obelisk server'.", file=sys.stderr)
+        client.close()
+        return 1
 
     in_txn = False
 
@@ -135,13 +137,14 @@ def run_repl(host: str, port: int):
                 pass
 
     client.close()
+    return 0
 
 def main():
     parser = argparse.ArgumentParser(description="Obelisk Interactive CLI")
     parser.add_argument("--host", default="127.0.0.1", help="Server host")
     parser.add_argument("-p", "--port", type=int, default=7379, help="Server port")
     args = parser.parse_args()
-    run_repl(args.host, args.port)
+    return run_repl(args.host, args.port)
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
