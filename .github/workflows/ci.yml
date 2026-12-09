@@ -56,3 +56,15 @@ jobs:
         cmake .. -DCMAKE_C_COMPILER=${{ matrix.cc }}
         cmake --build .
         ctest --output-on-failure
+
+    - name: Build and verify the installed Python SDK
+      if: runner.os == 'Linux' && matrix.cc == 'clang'
+      run: |
+        cmp LICENSE sdk/python/LICENSE
+        python -m pip install build
+        python -m build --outdir "$RUNNER_TEMP/obelisk-dist" sdk/python
+        python -m venv "$RUNNER_TEMP/obelisk-sdk"
+        sdk_python="$RUNNER_TEMP/obelisk-sdk/bin/python"
+        "$sdk_python" -m pip install --no-deps "$RUNNER_TEMP"/obelisk-dist/*.whl
+        cd "$RUNNER_TEMP"
+        "$sdk_python" -I "$GITHUB_WORKSPACE/sdk/python/verify_install.py"
