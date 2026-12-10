@@ -40,6 +40,8 @@ CORE_SRCS = $(SRC_DIR)/vm/vm.c \
 
 CORE_OBJS = $(patsubst $(SRC_DIR)/%.c, $(BUILD_DIR)/%.o, $(CORE_SRCS))
 
+DEPFILES = $(CORE_OBJS:.o=.d) $(BUILD_DIR)/main.d
+
 TARGET = $(BIN_DIR)/obelisk
 
 .PHONY: all clean test unit-tests integration-tests benchmarks check-style dirs
@@ -57,7 +59,7 @@ dirs:
 
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(TARGET): $(CORE_OBJS) $(BUILD_DIR)/main.o
 	@mkdir -p $(dir $@)
@@ -65,7 +67,7 @@ $(TARGET): $(CORE_OBJS) $(BUILD_DIR)/main.o
 
 $(BUILD_DIR)/main.o: $(SRC_DIR)/main.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 # Unit test runners
 $(BIN_DIR)/test_vm: $(CORE_OBJS) tests/unit/test_vm.c
@@ -117,3 +119,5 @@ check-style:
 
 clean:
 	rm -rf $(BUILD_DIR) $(BIN_DIR)
+
+-include $(DEPFILES)
