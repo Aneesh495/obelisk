@@ -50,6 +50,8 @@ class Transaction:
 
     def get(self, key: str) -> Optional[str]:
         """Reads a value within the transaction context."""
+        if not self.is_active:
+            raise ObeliskTransactionError("Transaction is not active")
         return self.client.get(key)
 
     def delete(self, key: str) -> bool:
