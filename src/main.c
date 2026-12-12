@@ -242,14 +242,18 @@ int main(int argc, char **argv) {
         opts.function_name = "obelisk_kernel_main";
         opts.tape_size = OBELISK_DEFAULT_TAPE_SIZE;
 
-        obelisk_aot_transpile_to_c(prog, &opts, out_f);
-        if (out_path) {
-            fclose(out_f);
-            printf("Transpiled C source written to %s\n", out_path);
-        }
-
+        bool ok = obelisk_aot_transpile_to_c(prog, &opts, out_f) && !ferror(out_f);
+        int committed = out_path ? fclose(out_f) : fflush(out_f);
         obelisk_program_free(prog);
         free(source);
+        if (!ok || committed != 0) {
+            fprintf(stderr, "Error: Cannot write transpiled C source to %s\n",
+                    out_path ? out_path : "standard output");
+            return 1;
+        }
+        if (out_path) {
+            printf("Transpiled C source written to %s\n", out_path);
+        }
         return 0;
     }
 
