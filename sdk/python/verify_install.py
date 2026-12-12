@@ -1,7 +1,9 @@
 from importlib.metadata import distribution
 from pathlib import Path
+from unittest.mock import Mock
 
 from obelisk import ObeliskClient, __version__
+from obelisk.exceptions import ObeliskTransactionError
 
 
 def main():
@@ -19,5 +21,28 @@ def main():
     assert (sdk.host, sdk.port, sdk.timeout) == ("127.0.0.1", 7379, 2.0)
 
 
+def verify_transaction_read_scope():
+    client = ObeliskClient()
+    client.get = Mock(return_value="value")
+    client.execute_command = Mock(return_value="OK")
+    for finish in ("commit", "rollback"):
+        transaction = client.transaction()
+        for should_be_active in (False, True, False):
+            if should_be_active:
+                transaction.begin()
+                assert transaction.get("key") == "value"
+                getattr(transaction, finish)()
+                continue
+            reads = client.get.call_count
+            try:
+                transaction.get("key")
+            except ObeliskTransactionError:
+                pass
+            else:
+                raise AssertionError("inactive transaction sent a read")
+            assert client.get.call_count == reads
+
+
 if __name__ == "__main__":
     main()
+    verify_transaction_read_scope()
