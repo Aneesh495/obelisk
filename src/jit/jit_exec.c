@@ -32,6 +32,22 @@ ObeliskStatus obelisk_jit_compile(const ObeliskProgram *program, ObeliskJitBuffe
         return OBELISK_ERR_JIT_COMPILATION;
     }
 
+    /* The current emitters handle only this subset. Unsupported operations
+     * must use the existing VM fallback rather than become silent no-ops. */
+    for (size_t index = 0; index < program->count; ++index) {
+        switch (program->instructions[index].opcode) {
+            case IR_NOP:
+            case IR_ADD:
+            case IR_MOVE:
+            case IR_SET:
+            case IR_JMP_IF_ZERO:
+            case IR_JMP_IF_NZ:
+                break;
+            default:
+                return OBELISK_ERR_JIT_COMPILATION;
+        }
+    }
+
     size_t page_size = (size_t)sysconf(_SC_PAGESIZE);
     size_t estimated_code_size = program->count * 32 + 256;
     size_t alloc_size = ((estimated_code_size + page_size - 1) / page_size) * page_size;
