@@ -28,6 +28,7 @@ class ObeliskClient:
         if self._sock is not None:
             return self
 
+        sock = None
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.settimeout(self.timeout)
@@ -35,7 +36,14 @@ class ObeliskClient:
             self._sock = sock
             return self
         except Exception as e:
-            raise ObeliskConnectionError(f"Could not connect to Obelisk server at {self.host}:{self.port}: {e}")
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+            raise ObeliskConnectionError(
+                f"Could not connect to Obelisk server at {self.host}:{self.port}: {e}"
+            ) from e
 
     def close(self):
         """Closes the active connection."""
