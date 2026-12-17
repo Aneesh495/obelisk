@@ -79,6 +79,7 @@ def profile_execution(source: str, max_steps: int = 1000000):
 
     return {
         "steps": steps,
+        "completed": pc >= len(clean_ops),
         "head_distance": total_head_distance,
         "max_head": max_head_index,
         "read_counts": read_counts,
@@ -109,8 +110,10 @@ def print_heatmap(profile_data, width: int = 64):
 def main():
     parser = argparse.ArgumentParser(description="Obelisk Tape Access Profiler")
     parser.add_argument("source", help="Path to .bf file")
-    parser.add_argument("--steps", type=int, default=500000, help="Max simulation steps")
+    parser.add_argument("--steps", type=int, default=500000, help="Max simulation steps (must be positive)")
     args = parser.parse_args()
+    if args.steps <= 0:
+        parser.error("--steps must be positive")
 
     if not os.path.exists(args.source):
         print(f"Error: File {args.source} not found", file=sys.stderr)
@@ -121,6 +124,10 @@ def main():
 
     data = profile_execution(content, max_steps=args.steps)
     print_heatmap(data)
+    if not data["completed"]:
+        print("Incomplete profile: step budget exhausted ({}).".format(args.steps), file=sys.stderr)
+        return 1
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
