@@ -44,6 +44,7 @@ jobs:
     - name: Run C Unit Tests
       run: |
         make unit-tests
+        python3 tests/regression/test_tape_profiler_cli.py
 
     - name: Run Python Integration Tests
       run: |
