@@ -39,6 +39,8 @@ class Transaction:
         if not self.is_active:
             return
         res = self.client.execute_command("TXN_ROLLBACK")
+        if res != "OK":
+            raise ObeliskTransactionError(f"Rollback failed: {res}")
         self.is_active = False
         self.rolled_back = True
 
