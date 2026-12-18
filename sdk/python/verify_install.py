@@ -43,6 +43,23 @@ def verify_transaction_read_scope():
             assert client.get.call_count == reads
 
 
+def verify_rollback_requires_acknowledgement():
+    client = ObeliskClient()
+    client.execute_command = Mock(side_effect=["OK", "NOT ROLLED BACK", "OK"])
+    transaction = client.transaction().begin()
+    try:
+        transaction.rollback()
+    except ObeliskTransactionError as error:
+        assert "NOT ROLLED BACK" in str(error)
+    else:
+        raise AssertionError("unexpected rollback response was treated as success")
+    assert transaction.is_active and not transaction.rolled_back
+    transaction.rollback()
+    assert not transaction.is_active and transaction.rolled_back
+    transaction.rollback()
+    assert client.execute_command.call_count == 3
+
+
 def verify_failed_connection_closes_socket():
     failed_socket = Mock()
     failed_socket.connect.side_effect = ConnectionRefusedError("refused")
@@ -64,4 +81,5 @@ def verify_failed_connection_closes_socket():
 if __name__ == "__main__":
     main()
     verify_transaction_read_scope()
+    verify_rollback_requires_acknowledgement()
     verify_failed_connection_closes_socket()
