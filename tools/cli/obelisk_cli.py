@@ -10,6 +10,7 @@ import sys
 import os
 import time
 import argparse
+import shlex
 
 # Add SDK path to sys.path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "sdk", "python"))
@@ -86,7 +87,7 @@ def run_repl(host: str, port: int):
             print(f"""
 {BOLD}Available Commands:{RESET}
   {GREEN}PING{RESET}                      Test server connectivity
-  {GREEN}SET <key> <value>{RESET}         Store key-value record
+  {GREEN}SET <key> <value>{RESET}         Store key-value record (quote values with spaces)
   {GREEN}GET <key>{RESET}                 Retrieve value by key
   {GREEN}DEL <key>{RESET}                 Delete record by key
   {GREEN}SCAN [prefix]{RESET}             List stored keys matching prefix
@@ -100,7 +101,11 @@ def run_repl(host: str, port: int):
 """)
             continue
 
-        tokens = line.split()
+        try:
+            tokens = shlex.split(line, comments=False, posix=True)
+        except ValueError as error:
+            print(f"{RED}Invalid command arguments: {error}{RESET}")
+            continue
         cmd = tokens[0].upper()
 
         t0 = time.perf_counter()
