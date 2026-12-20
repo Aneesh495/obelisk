@@ -24,3 +24,14 @@ class JitCliOutputTest(unittest.TestCase):
                                                 capture_output=True, timeout=10)
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertEqual(result.stdout, expected)
+
+    def test_optimize_counts_unoptimized_instructions_before_running_passes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "compress.bf"
+            fixture.write_text("+++++.", encoding="ascii")
+            result = subprocess.run(
+                [CLI, "optimize", fixture], check=True, capture_output=True, text=True, timeout=10,
+            )
+            self.assertRegex(result.stdout, r"Raw Instructions:\s+6")
+            self.assertRegex(result.stdout, r"Optimized Instructions:\s+2")
+            self.assertRegex(result.stdout, r"Instruction Count Reduction:\s+66\.67%")
