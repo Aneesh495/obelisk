@@ -153,7 +153,7 @@ int main(int argc, char **argv) {
 
         ObeliskProgram *prog = NULL;
         ObeliskOptStats stats;
-        if (!obelisk_parse_and_optimize(source, source_len, OPT_PASS_ALL, &prog)) {
+        if (!obelisk_parse_source(source, source_len, &prog)) {
             free(source);
             fprintf(stderr, "Error: Failed to parse and optimize program\n");
             return 1;
