@@ -6,19 +6,24 @@ from obelisk import ObeliskClient, __version__
 from obelisk.exceptions import ObeliskConnectionError, ObeliskTransactionError
 
 
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
 def main():
     dist = distribution("obelisk-db")
-    assert __version__ == dist.version
-    assert dist.metadata["Description-Content-Type"] == "text/markdown"
-    assert dist.metadata["Description"].startswith("# Obelisk Python SDK\n")
+    require(__version__ == dist.version, "SDK import version does not match wheel metadata")
+    require(dist.metadata["Description-Content-Type"] == "text/markdown", "wheel description must be Markdown")
+    require((dist.metadata["Description"] or "").startswith("# Obelisk Python SDK\n"), "wheel description is missing the SDK README")
     notices = [
         dist.locate_file(path) for path in dist.files or []
         if path.as_posix().endswith(".dist-info/licenses/LICENSE")
     ]
-    assert len(notices) == 1
-    assert notices[0].read_bytes() == (Path(__file__).resolve().parent / "LICENSE").read_bytes()
+    require(len(notices) == 1, "wheel must contain exactly one license notice")
+    require(notices[0].read_bytes() == (Path(__file__).resolve().parent / "LICENSE").read_bytes(), "installed license differs from source")
     sdk = ObeliskClient(timeout=2.0)
-    assert (sdk.host, sdk.port, sdk.timeout) == ("127.0.0.1", 7379, 2.0)
+    require((sdk.host, sdk.port, sdk.timeout) == ("127.0.0.1", 7379, 2.0), "installed client defaults changed")
 
 
 def verify_transaction_read_scope():
@@ -30,7 +35,7 @@ def verify_transaction_read_scope():
         for should_be_active in (False, True, False):
             if should_be_active:
                 transaction.begin()
-                assert transaction.get("key") == "value"
+                require(transaction.get("key") == "value", "active transaction did not return the stored value")
                 getattr(transaction, finish)()
                 continue
             reads = client.get.call_count
@@ -40,7 +45,7 @@ def verify_transaction_read_scope():
                 pass
             else:
                 raise AssertionError("inactive transaction sent a read")
-            assert client.get.call_count == reads
+            require(client.get.call_count == reads, "inactive transaction sent a read")
 
 
 def verify_rollback_requires_acknowledgement():
@@ -50,14 +55,14 @@ def verify_rollback_requires_acknowledgement():
     try:
         transaction.rollback()
     except ObeliskTransactionError as error:
-        assert "NOT ROLLED BACK" in str(error)
+        require("NOT ROLLED BACK" in str(error), "rollback error omitted the server response")
     else:
         raise AssertionError("unexpected rollback response was treated as success")
-    assert transaction.is_active and not transaction.rolled_back
+    require(transaction.is_active and not transaction.rolled_back, "rejected rollback changed the transaction state")
     transaction.rollback()
-    assert not transaction.is_active and transaction.rolled_back
+    require(not transaction.is_active and transaction.rolled_back, "acknowledged rollback did not finish the transaction")
     transaction.rollback()
-    assert client.execute_command.call_count == 3
+    require(client.execute_command.call_count == 3, "finished rollback sent another command")
 
 
 def verify_failed_connection_closes_socket():
@@ -69,11 +74,11 @@ def verify_failed_connection_closes_socket():
         try:
             client.connect()
         except ObeliskConnectionError as exc:
-            assert "refused" in str(exc)
+            require("refused" in str(exc), "connection error omitted the reason")
         else:
             raise AssertionError("connection refusal was not reported")
         failed_socket.close.assert_called_once_with()
-        assert client.connect() is client
+        require(client.connect() is client, "retry did not connect the original client")
         client.close()
         replacement.close.assert_called_once_with()
 
