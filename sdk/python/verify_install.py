@@ -83,8 +83,35 @@ def verify_failed_connection_closes_socket():
         replacement.close.assert_called_once_with()
 
 
+def verify_response_boundaries():
+    import socket
+    from obelisk.protocol import ProtocolCodec
+    from obelisk.exceptions import ObeliskProtocolError
+
+    def read(frame):
+        reader, writer = socket.socketpair()
+        with reader, writer:
+            writer.sendall(frame)
+            writer.shutdown(socket.SHUT_WR)
+            return ProtocolCodec.read_response(reader)
+
+    for frame, expected in ((b"+OK\r\n", "OK"), (b"$0\r\n\r\n", ""),
+                            (b"$-1\r\n", None), (b"*-1\r\n", None),
+                            (b"*2\r\n:2\r\n+yes\r\n", [2, "yes"])):
+        require(read(frame) == expected, "valid server reply changed")
+    for frame in (b"+OK", b":123", b"$-2\r\n\r\n", b"*-2\r\n",
+                  b"*2\r\n+OK\r\n+partial", b"$3\r\nxy"):
+        try:
+            read(frame)
+        except ObeliskProtocolError:
+            continue
+        raise AssertionError(f"accepted malformed reply {frame!r}")
+
+
+
 if __name__ == "__main__":
     main()
     verify_transaction_read_scope()
     verify_rollback_requires_acknowledgement()
     verify_failed_connection_closes_socket()
+    verify_response_boundaries()
