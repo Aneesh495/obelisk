@@ -52,6 +52,8 @@ class ProtocolCodec:
 
             if length == -1:
                 return None  # Key not found / Nil
+            if length < 0:
+                raise ObeliskProtocolError("Invalid negative bulk string length")
 
             data = ProtocolCodec._read_exact(sock, length)
             # Read trailing CRLF
@@ -70,6 +72,8 @@ class ProtocolCodec:
 
             if count == -1:
                 return None
+            if count < 0:
+                raise ObeliskProtocolError("Invalid negative array count")
 
             items: List[Any] = []
             for _ in range(count):
@@ -85,11 +89,10 @@ class ProtocolCodec:
         while True:
             b = sock.recv(1)
             if not b:
-                break
+                raise ObeliskProtocolError("Unexpected EOF before response CRLF")
             buf.extend(b)
             if len(buf) >= 2 and buf[-2:] == b"\r\n":
                 return buf[:-2].decode("utf-8", errors="replace")
-        return buf.decode("utf-8", errors="replace")
 
     @staticmethod
     def _read_exact(sock: socket.socket, n: int) -> bytes:
