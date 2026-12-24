@@ -55,6 +55,13 @@ class TestObeliskServer(unittest.TestCase):
         val = self.client.get("alpha")
         self.assertEqual(val, "12345")
 
+    def test_set_preserves_literal_whitespace_and_quotes(self):
+        for index, value in enumerate(("  padded  ", '"quoted"', "'quoted'", '  "mixed"  ', "", "café")):
+            with self.subTest(value=value):
+                key = f"literal:{index}"
+                self.assertTrue(self.client.set(key, value))
+                self.assertEqual(self.client.get(key), value)
+
     def test_get_nonexistent(self):
         """Verify reading nonexistent key returns None."""
         val = self.client.get("nonexistent_key_999")

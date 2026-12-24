@@ -15,6 +15,11 @@ class ProtocolCodec:
     def encode_command(*args) -> bytes:
         """Serializes command tokens into standard RESP or line-delimited format."""
         tokens = [str(a) for a in args]
+        # SET consumes the remainder of its line and strips one outer pair
+        # of quotes. Supply that pair ourselves so literal whitespace and
+        # quote characters in the value survive the server's parser.
+        if len(tokens) == 3 and tokens[0].upper() == "SET":
+            tokens[2] = '"' + tokens[2] + '"'
         line = " ".join(tokens) + "\r\n"
         return line.encode("utf-8")
 
