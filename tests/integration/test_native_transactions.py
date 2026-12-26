@@ -1,6 +1,7 @@
 """Black-box, offline tests of the finite Brainfuck tape lesson."""
 
 from collections import deque
+from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
 import random
@@ -66,6 +67,69 @@ def model(records):
 
 def expected(records):
     return model(records)[0]
+
+
+@dataclass(frozen=True)
+class TapeLayout:
+    instructions: int
+    loops: int
+    minimum: int
+    maximum: int
+    final: int
+
+
+def verify_static_layout(source, cell_limit=23):
+    """Check a sufficient local invariant for input-independent pointer bounds.
+
+    Every loop must end at the pointer position where it started. Inducting
+    over nested loops makes each body repeat exactly the same pointer interval,
+    independent of its contents or iteration count. This checks layout only;
+    it does not establish termination, values, flags, or general BF safety.
+    """
+    pointer = minimum = maximum = instructions = loops = 0
+    stack = []
+    for offset, instruction in enumerate(source):
+        if instruction not in "><+-.,[]":
+            continue
+        instructions += 1
+        if instruction == ">":
+            pointer += 1
+        elif instruction == "<":
+            pointer -= 1
+        elif instruction == "[":
+            stack.append((pointer, offset))
+        elif instruction == "]":
+            if not stack:
+                raise ValueError(f"unmatched closing loop at source offset {offset}")
+            entry, start = stack.pop()
+            if entry != pointer:
+                raise ValueError(f"nonzero loop displacement at source offset {start}")
+            loops += 1
+        minimum = min(minimum, pointer)
+        maximum = max(maximum, pointer)
+        if pointer < 0 or pointer > cell_limit:
+            raise ValueError(f"pointer outside declared cells at source offset {offset}")
+    if stack:
+        raise ValueError(f"unmatched opening loop at source offset {stack[-1][1]}")
+    return TapeLayout(instructions, loops, minimum, maximum, pointer)
+
+
+def byte_lifecycle(a, b):
+    """Reset using the native interface, then exercise both stored byte values."""
+    witness = [(op, 0) for op in (20, 21, 22, 23, 24, 25, 4, 5)]
+    reset = [(7, 0), (1, 0), (8, 0), (9, 0), (6, 0)]
+    return (
+        reset + witness
+        + [(1, 0), (2, a), (3, b), (10, 0)] + witness
+        + [(2, a ^ 255), (9, 0)] + witness
+        + [(11, 0)] + witness
+        + [(8, 0), (3, b ^ 255), (11, 0)] + witness
+        + [(12, 0)] + witness
+        + [(6, 0)] + witness
+        + [(1, 0), (8, 0), (3, b ^ 255), (10, 0)] + witness
+        + [(7, 0)] + witness
+        + [(1, 0), (9, 0), (6, 0)] + witness
+    )
 
 
 class NativeTransactions(unittest.TestCase):
@@ -170,6 +234,46 @@ class NativeTransactions(unittest.TestCase):
             self.assert_trace(batch)
         self.assertEqual(len(seen), 819)
         self.assertEqual(transitions, 819 * len(actions))
+
+    def test_native_source_respects_declared_static_tape_layout(self):
+        layout = verify_static_layout(PROGRAM.read_text(encoding="utf-8"))
+        self.assertGreater(layout.instructions, 0)
+        self.assertGreater(layout.loops, 0)
+        self.assertEqual(layout.minimum, 0)
+        self.assertLessEqual(layout.maximum, 23)
+        self.assertEqual(layout.final, 0)
+
+    def test_static_layout_checker_accepts_balanced_loops_and_rejects_bad_controls(self):
+        layout = verify_static_layout(">>[<[-]>]<", cell_limit=2)
+        self.assertEqual((layout.minimum, layout.maximum, layout.final, layout.loops),
+                         (0, 2, 1, 2))
+        for source, reason in (
+            ("[>]", "nonzero loop displacement"),
+            ("[>[<]>]", "nonzero loop displacement"),
+            ("<", "pointer outside declared cells"),
+            (">>>", "pointer outside declared cells"),
+            ("]", "unmatched closing loop"),
+            ("[", "unmatched opening loop"),
+        ):
+            with self.subTest(source=source):
+                with self.assertRaisesRegex(ValueError, reason):
+                    verify_static_layout(source, cell_limit=2)
+
+    def test_every_byte_in_each_key_across_native_snapshot_lifecycle(self):
+        # Multiplication by 73 is a bijection modulo 256, so each byte occurs in
+        # both keys. Cross controls test equal values and high/low boundaries
+        # separately without claiming exhaustive coverage of all 65,536 pairs.
+        pairs = [(a, (73 * a + 19) % 256) for a in range(256)]
+        edge_values = (0, 1, 2, 127, 128, 253, 254, 255)
+        pairs += list(product(edge_values, repeat=2))
+        self.assertEqual({a for a, _ in pairs}, set(range(256)))
+        self.assertEqual({b for _, b in pairs}, set(range(256)))
+        self.assertEqual(len(pairs), 320)
+        for offset in range(0, len(pairs), 8):
+            records = [record for a, b in pairs[offset:offset + 8]
+                       for record in byte_lifecycle(a, b)]
+            with self.subTest(offset=offset):
+                self.assert_trace(records)
 
     def test_seeded_long_traces(self):
         rng = random.Random(73041)

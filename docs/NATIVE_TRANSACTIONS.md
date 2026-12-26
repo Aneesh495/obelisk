@@ -80,6 +80,24 @@ transition and all eight nonmutating snapshot observations. The independent
 map oracle checks every response byte. The alphabet is limited; this is not
 a proof over arbitrary byte values or unbounded histories.
 
-Future work: prove canonical representatives for arbitrary byte values and
-audit native tape bounds, then independently verify deterministic source distribution.
+A permanent static source check scans only Brainfuck instruction symbols,
+verifies matched brackets and zero net pointer displacement at every loop,
+and checks every pointer position against cells 0 through 23. Because each
+nested loop starts and ends at the same cell, any completed iteration
+repeats the same bounded pointer interval, regardless of the number of
+iterations. Negative controls include escaping the declared cells,
+unmatched brackets and nonzero loop displacement. This is a sufficient
+symbolic layout invariant, not a proof of termination or of byte values.
+
+A separate native byte-lifecycle campaign exercises all 256 values in both
+keys via a bijective paired sweep, plus all 64 ordered pairs from eight
+boundary values. Each synthetic case resets through the native commands,
+then observes committed, working and saved snapshots before and after
+changes, repeated restore, release, commit, rollback and deletion. The
+dictionary oracle compares every returned status and value in both native
+tiers. There are 320 selected two-key scenarios, not exhaustive coverage
+of all 65,536 arbitrary pairs or all possible histories.
+
+Future work: introduce a separately versioned indexed symbolic store
+with explicit finite slot selection and independent source verification.
 
