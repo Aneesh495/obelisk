@@ -88,3 +88,16 @@ slot labels fails the witness, and that replacing a rejected stale restore
 with a valid one changes the result. This is bounded evidence for the
 standalone lesson, not exhaustive enumeration of all two-slot/depth-four
 states or verification of the separate runtime.
+
+## Reproducible educational source bundle
+
+Run `python3 tools/package_symbolic_lessons.py /tmp/obelisk-lessons.tar.gz`
+from a source checkout. The explicit source manifest covers all four
+lessons, their emitters, scope notes, independent integration tests,
+packager, and license. The archive has sorted fixed metadata and individual
+SHA-256 entries. Repeated builds in the same toolchain, including rebuilding
+from a relocated bundle, must be byte-identical. The ordinary integration
+suite also checks the three regenerated native sources and two native
+projection witnesses from the relocated bundle, using the independently
+built repository interpreter. The package does not contain an executable,
+server, or production runtime and is not itself a hosted release.
