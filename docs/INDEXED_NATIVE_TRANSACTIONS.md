@@ -97,3 +97,5 @@ that the dictionary oracle can reject an incorrectly shared record. The
 full source and layout are independently checked for deterministic
 regeneration. These are bounded test campaigns over synthetic histories,
 not an exhaustive eight-slot state graph or an operational guarantee.
+
+A separate [nested native tape lesson (v3)](NESTED_NATIVE_TRANSACTIONS.md) extends the scope depth.
