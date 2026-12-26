@@ -51,6 +51,13 @@ def model(records):
         elif op == 12 and saved is not None:
             saved = None
             status = 1
+        elif op in (20, 21):
+            status, value = 1, int(working is not None if op == 20 else saved is not None)
+        elif op in (22, 23, 24, 25):
+            snapshot = committed if op < 24 else saved
+            if snapshot is not None:
+                key = (op - 22) % 2
+                status, value = (1, snapshot[key]) if key in snapshot else (2, 0)
         result.extend((status, value))
     def frozen(mapping):
         return None if mapping is None else tuple(sorted(mapping.items()))
@@ -130,6 +137,39 @@ class NativeTransactions(unittest.TestCase):
         # Nine maps per snapshot: absent, zero or one independently per key.
         # Nine inactive states, 81 active without a savepoint, 729 with one.
         self.assertEqual(len(seen), 819)
+
+    def test_native_snapshot_witnesses_do_not_consume_or_expose_stale_saved_values(self):
+        self.assert_trace([(20, 0), (21, 0), (24, 0), (1, 0), (2, 0),
+                           (22, 0), (10, 0), (24, 0), (3, 255), (25, 0),
+                           (11, 0), (24, 0), (4, 0), (12, 0), (24, 0),
+                           (6, 0), (22, 0), (23, 0), (20, 0), (21, 0),
+                           (1, 0), (2, 255), (10, 0), (7, 0), (24, 0),
+                           (22, 0), (4, 0)])
+
+    def test_every_outgoing_transition_and_snapshot_over_finite_alphabet(self):
+        actions = [(op, 0) for op in range(1, 14)] + [(2, 1), (3, 1)]
+        # Non-mutating commands expose active, savepoint, committed, saved,
+        # and visible state without changing the transition under test.
+        witness = [(op, 0) for op in (20, 21, 22, 23, 24, 25, 4, 5)]
+        # Reset using existing native operations, not a hidden host state change.
+        reset = [(7, 0), (1, 0), (8, 0), (9, 0), (6, 0)]
+        queue = deque([[]])
+        seen = {model([])[1]}
+        transitions = 0
+        while queue:
+            trace = queue.popleft()
+            batch = []
+            for action in actions:
+                next_trace = trace + [action]
+                state = model(next_trace)[1]
+                if state not in seen:
+                    seen.add(state)
+                    queue.append(next_trace)
+                batch.extend(reset + next_trace + witness)
+                transitions += 1
+            self.assert_trace(batch)
+        self.assertEqual(len(seen), 819)
+        self.assertEqual(transitions, 819 * len(actions))
 
     def test_seeded_long_traces(self):
         rng = random.Random(73041)
