@@ -98,6 +98,7 @@ dictionary oracle compares every returned status and value in both native
 tiers. There are 320 selected two-key scenarios, not exhaustive coverage
 of all 65,536 arbitrary pairs or all possible histories.
 
-Future work: introduce a separately versioned indexed symbolic store
-with explicit finite slot selection and independent source verification.
+The separate [indexed native tape lesson](INDEXED_NATIVE_TRANSACTIONS.md)
+uses explicit finite slot selection and a shared local command path. The
+version-one interface and its independent tests remain available.
 
