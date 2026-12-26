@@ -26,11 +26,16 @@ limit. Every nonzero operation produces exactly two bytes (status, value).
 | 10 | Create one savepoint, only during an active transaction without a savepoint |
 | 11 | Restore savepoint without consuming it |
 | 12 | Release savepoint without altering current values |
+| 20 / 21 | Observe the transaction active / savepoint active flag (value zero or one) |
+| 22 / 23 | Read committed A / B without changing working state |
+| 24 / 25 | Read saved A / B without consuming the savepoint; rejected if inactive |
 | Other nonzero | Rejected, no state change |
 
 Status 1 means success, 2 means absent on read, 3 means rejected. The result
 value is zero except on a successful read. A stored zero is not absence.
-A commit or outer rollback invalidates the savepoint.
+A commit or outer rollback invalidates the savepoint. Observation commands
+are read-only; an invalidated saved snapshot is never exposed even if its
+tape bytes have not been cleared.
 
 ## Tape and invariants
 
@@ -67,7 +72,14 @@ restore, read, rollback, read suffix observes all three snapshot layers.
 The normal integration test discovery includes this file. These finite tests
 are not an exhaustive proof of all histories or other execution tiers.
 
-Future work: cover every outgoing transition of that finite graph and prove
-canonical representatives for arbitrary byte values; native trace witnesses and snapshot
-invariant checks; independently verified deterministic source distribution.
+The snapshot observation extension additionally exercises all 12,285 outgoing
+transitions of the 819-state graph over the finite absent/zero/one alphabet
+through each actual native tier. A batch resets via the existing native
+rollback/begin/delete/commit operations, then replays a shortest history, one
+transition and all eight nonmutating snapshot observations. The independent
+map oracle checks every response byte. The alphabet is limited; this is not
+a proof over arbitrary byte values or unbounded histories.
+
+Future work: prove canonical representatives for arbitrary byte values and
+audit native tape bounds, then independently verify deterministic source distribution.
 
