@@ -9,7 +9,7 @@ Experimental Brainfuck execution runtime with a finite native transactional tape
  \___/____/___/____/___/___/_/ \_/  
 ```
 
-Obelisk explores transactional storage and Brainfuck execution. The standalone [native tape model](docs/NATIVE_TRANSACTIONS.md) executes two-key transaction, presence, deletion and savepoint semantics directly in Brainfuck. The existing server is a separate C implementation; the older generated Brainfuck modules do not establish that its storage, networking or durability behavior is implemented in Brainfuck or ACID-compliant.
+Obelisk explores transactional storage and Brainfuck execution. The standalone [native tape model](docs/NATIVE_TRANSACTIONS.md) executes two-key transaction, presence, deletion and savepoint semantics directly in Brainfuck. The separate [four-frame symbolic scope lesson](docs/DEEP_NATIVE_SCOPE.md) extends indexed symbolic slots with depth-indexed frame reads and restores. The existing server is a separate C implementation; the older generated Brainfuck modules do not establish that its storage, networking or durability behavior is implemented in Brainfuck or ACID-compliant.
 
 The experimental runtime is written in C, featuring direct threaded bytecode dispatch, an SSA optimizing engine with loop folding and vector scanning, a dynamic machine code JIT emitter for Apple Silicon (ARM64) and x86-64, an AOT C transpiler, and a concurrent POSIX TCP server daemon.
 
