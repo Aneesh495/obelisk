@@ -68,3 +68,23 @@ The static source checker
 independently establishes bounded pointer movement, not termination or
 proof of every possible byte history. No server, runtime, persistence,
 compiler or other execution tier is changed.
+
+## Two-coordinate composition and label symmetry
+
+A two-coordinate history can be projected into two scalar histories. A
+local read/write changes only its selected projection; shared frame commands
+apply the same operation to both scalar states. Both projections must agree
+on active state, frame depth, and the response of every shared operation.
+Composing their local responses in original record order makes a third
+independent oracle, beside the dictionary snapshots and native tape.
+
+The standard discovery suite checks ten representative histories (all five
+frame depths and both commit/rollback endings) under all 56 ordered pairs
+of distinct slot labels: **560 histories and 150,640 record responses per
+native tier**. Each history checks presence, indexed and stale frame
+observations, restoration, and local updates. It also checks that two
+disjoint updates commute in a representative mixed history, that aliasing
+slot labels fails the witness, and that replacing a rejected stale restore
+with a valid one changes the result. This is bounded evidence for the
+standalone lesson, not exhaustive enumeration of all two-slot/depth-four
+states or verification of the separate runtime.
