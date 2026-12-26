@@ -1,6 +1,6 @@
 # Obelisk
 
-Deterministic Transactional Database Engine, Optimizing Multi-Tier JIT Compiler, and Typed Systems Kernel on a Pure Brainfuck Execution Substrate.
+Experimental Brainfuck execution runtime with a finite native transactional tape model.
 
 ```
    ___  ___  ___ _    ___ ___ _  __
@@ -9,11 +9,23 @@ Deterministic Transactional Database Engine, Optimizing Multi-Tier JIT Compiler,
  \___/____/___/____/___/___/_/ \_/  
 ```
 
-Obelisk is an ACID-compliant transactional database engine, optimizing multi-tier JIT compiler, and typed systems kernel constructed on top of a 1-D Turing tape execution substrate. Over 35,000 lines of runnable, verified Brainfuck code define the transactional storage engine, wire protocol tokenizer, B-tree index manager, write-ahead logging (WAL) journal, and cryptographic hashing algorithms.
+Obelisk explores transactional storage and Brainfuck execution. The standalone [native tape model](docs/NATIVE_TRANSACTIONS.md) executes two-key transaction, presence, deletion and savepoint semantics directly in Brainfuck. The existing server is a separate C implementation; the older generated Brainfuck modules do not establish that its storage, networking or durability behavior is implemented in Brainfuck or ACID-compliant.
 
-Surrounding the kernel is an industrial-grade runtime environment written in C11 and C++20, featuring direct threaded bytecode dispatch, an SSA optimizing engine with loop folding and vector scanning, a dynamic machine code JIT emitter for Apple Silicon (ARM64) and x86-64, an AOT C transpiler, and a concurrent POSIX TCP server daemon.
+The experimental runtime is written in C, featuring direct threaded bytecode dispatch, an SSA optimizing engine with loop folding and vector scanning, a dynamic machine code JIT emitter for Apple Silicon (ARM64) and x86-64, an AOT C transpiler, and a concurrent POSIX TCP server daemon.
 
 ---
+
+## Native transaction lesson
+
+After building the existing runtime with `make all`, run:
+
+```sh
+python3 tests/integration/test_native_transactions.py
+```
+
+The tests invoke the actual Tier 0 and Tier 1 CLI on deterministic, synthetic
+byte records. See [the tape layout, input contract and boundaries](docs/NATIVE_TRANSACTIONS.md).
+This lesson does not use the server or open a network connection.
 
 ## Architecture Overview
 
@@ -47,12 +59,12 @@ flowchart TD
 
 ## Key Highlights
 
-* **35,500+ Lines of Verified Brainfuck**: Real transactional database kernel, wire protocol parser, WAL journal, B-tree indexing, SipHash-2-4 checksums, and JSON path evaluators.
+* **Native finite transactional tape model**: Brainfuck owns byte values, presence flags, transaction and savepoint snapshots; an independent dictionary oracle checks Tier 0 and Tier 1 execution. Existing generated modules are separate experiments, not verified production database components.
 * **Tier 0 Threaded Interpreter**: Zero-branch-misprediction bytecode dispatch using GNU computed gotos (`goto *dispatch_table[op]`).
 * **Tier 1 SSA Loop-Folding Optimizer**: Automatic coalescing of contiguous shifts, clear-loop folding (`[-]` to `SET 0`), multiply-add synthesis (`[->+++<]` to `ADD_MULT`), and SIMD zero-scan lowering via `memchr`.
 * **Tier 2 Native JIT Compiler**: Generates ARM64 and x86-64 machine code directly into executable `mmap` pages, pinning the tape head to hardware CPU registers (`x19` / `r12`).
 * **Tier 3 AOT C Transpiler**: Compiles Brainfuck routines into optimized C code for standalone binary distribution.
-* **ACID Transactions & WAL Journal**: Full atomic commit and rollback recovery for in-memory transactional storage.
+* **Offline transaction semantics**: Explicit commit, rollback, and one savepoint, tested over a bounded synthetic two-key model; no persistent WAL or production ACID claim.
 * **Zero-Copy Ring Buffer I/O**: Thread-safe circular buffers bridging POSIX sockets directly into the Turing tape.
 * **High Throughput & Low Latency**: Exceeds 20,000 GET QPS and 10,000 SET QPS over TCP with sub-millisecond p99 latencies.
 * **Developer Tooling & SDKs**: Feature-complete Python client driver (`obelisk`), interactive terminal REPL with microsecond latency metrics, disassembler, and tape memory heatmap profiler.
@@ -63,11 +75,11 @@ flowchart TD
 
 ```
 obelisk/
-├── bf/                         # 35,500+ lines of Brainfuck kernel modules
-│   ├── engine.bf               # Master transactional database kernel
+├── bf/                         # Experimental Brainfuck modules and native lessons
+│   ├── engine.bf               # Earlier generated kernel example
 │   ├── parser.bf               # Wire protocol tokenizer and command parser
 │   ├── btree.bf                # Ordered B-tree index and search routines
-│   ├── wal.bf                  # Write-ahead log and rollback journal
+│   ├── wal.bf                  # Earlier generated journal example
 │   ├── crypto.bf               # SipHash-2-4 and CRC-32 integrity engine
 │   ├── analytics.bf            # Aggregation pipelines (SUM, AVG, MIN, MAX)
 │   ├── document.bf             # JSON path evaluator and field extractor
@@ -192,7 +204,7 @@ with ObeliskClient(host="127.0.0.1", port=7379) as client:
     client["metrics:latency"] = "1.42ms"
     print("Latency:", client["metrics:latency"])
 
-    # Atomic ACID transaction with automatic rollback on exception
+    # C client transaction interface with rollback on exception
     with client.transaction() as tx:
         tx.set("account:A", "900")
         tx.set("account:B", "1100")
@@ -251,3 +263,4 @@ High-Water Mark Cell: 84
 ## License
 
 MIT License. Designed and engineered for high-performance systems exploration.
+

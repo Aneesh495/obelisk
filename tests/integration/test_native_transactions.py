@@ -1,0 +1,143 @@
+"""Black-box, offline tests of the finite Brainfuck tape lesson."""
+
+from collections import deque
+from itertools import product
+from pathlib import Path
+import random
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+PROGRAM = ROOT / "bf/educational/transactions.bf"
+BINARY = ROOT / "bin/obelisk"
+
+
+def model(records):
+    """Independent dictionary snapshot model; never interprets Brainfuck."""
+    committed = {}
+    working = None
+    saved = None
+    result = bytearray()
+    for op, operand in records:
+        status, value = 3, 0
+        if op == 1 and working is None:
+            working = committed.copy()
+            status = 1
+        elif op in (2, 3) and working is not None:
+            working[op - 2] = operand
+            status = 1
+        elif op in (4, 5):
+            visible = committed if working is None else working
+            key = op - 4
+            if key in visible:
+                status, value = 1, visible[key]
+            else:
+                status = 2
+        elif op in (6, 7) and working is not None:
+            if op == 6:
+                committed = working
+            working = None
+            saved = None
+            status = 1
+        elif op in (8, 9) and working is not None:
+            working.pop(op - 8, None)
+            status = 1
+        elif op == 10 and working is not None and saved is None:
+            saved = working.copy()
+            status = 1
+        elif op == 11 and saved is not None:
+            working = saved.copy()
+            status = 1
+        elif op == 12 and saved is not None:
+            saved = None
+            status = 1
+        result.extend((status, value))
+    def frozen(mapping):
+        return None if mapping is None else tuple(sorted(mapping.items()))
+    return bytes(result), (frozen(committed), frozen(working), frozen(saved))
+
+
+def expected(records):
+    return model(records)[0]
+
+
+class NativeTransactions(unittest.TestCase):
+    def assert_trace(self, records):
+        wire = bytes(x for record in records for x in record) + b"\0"
+        want = expected(records)
+        for tier in (0, 1):
+            with self.subTest(tier=tier, records=records):
+                actual = subprocess.run(
+                    [str(BINARY), "run", str(PROGRAM), f"--tier={tier}"],
+                    input=wire, capture_output=True, timeout=5, check=True,
+                )
+                self.assertEqual(actual.stdout, want, actual.stderr)
+
+    def test_empty_and_unknown_operations(self):
+        self.assert_trace([])
+        self.assert_trace([(13, 0), (255, 255), (4, 0), (5, 0)])
+
+    def test_presence_distinguishes_zero_from_missing(self):
+        self.assert_trace([(4, 0), (1, 0), (2, 0), (4, 0), (5, 0),
+                           (3, 255), (6, 0), (4, 0), (5, 0)])
+
+    def test_commit_and_rollback_survive_later_transactions(self):
+        self.assert_trace([(1, 0), (2, 10), (3, 20), (6, 0),
+                           (1, 0), (2, 99), (3, 0), (7, 0),
+                           (4, 0), (5, 0), (1, 0), (3, 21), (6, 0),
+                           (4, 0), (5, 0)])
+
+    def test_rejected_actions_do_not_modify_state(self):
+        self.assert_trace([(2, 123), (3, 99), (6, 0), (7, 0), (1, 0),
+                           (2, 255), (1, 0), (255, 99), (4, 0),
+                           (6, 0), (7, 0), (4, 0)])
+
+    def test_savepoint_isolation_and_repeatable_restore(self):
+        self.assert_trace([(1, 0), (2, 0), (3, 255), (10, 0),
+                           (8, 0), (3, 2), (10, 0), (11, 0),
+                           (4, 0), (5, 0), (8, 0), (11, 0), (4, 0),
+                           (12, 0), (11, 0), (9, 0), (6, 0),
+                           (4, 0), (5, 0), (1, 0), (11, 0), (7, 0)])
+
+    def test_outer_rollback_clears_savepoint(self):
+        self.assert_trace([(10, 0), (11, 0), (12, 0), (1, 0),
+                           (2, 17), (6, 0), (1, 0), (8, 0),
+                           (10, 0), (2, 22), (7, 0), (4, 0),
+                           (1, 0), (11, 0), (12, 0), (4, 0)])
+
+    def test_exhaustive_short_traces(self):
+        alphabet = [(n, 0 if n % 2 else 255) for n in range(1, 14)]
+        for a, b in product(alphabet, repeat=2):
+            self.assert_trace([a, b, (4, 0), (5, 0)])
+
+    def test_every_reachable_state_over_two_value_alphabet(self):
+        # Exhaustive finite graph exploration independent of the tape layout.
+        actions = [(op, 0) for op in range(1, 14)] + [(2, 1), (3, 1)]
+        queue = deque([[]])
+        seen = {model([])[1]}
+        while queue:
+            trace = queue.popleft()
+            for action in actions:
+                next_trace = trace + [action]
+                state = model(next_trace)[1]
+                if state not in seen:
+                    seen.add(state)
+                    queue.append(next_trace)
+            # Observe the current, saved, and committed snapshots in sequence.
+            self.assert_trace(trace + [(4, 0), (5, 0), (11, 0),
+                                       (4, 0), (5, 0), (7, 0),
+                                       (4, 0), (5, 0)])
+        # Nine maps per snapshot: absent, zero or one independently per key.
+        # Nine inactive states, 81 active without a savepoint, 729 with one.
+        self.assertEqual(len(seen), 819)
+
+    def test_seeded_long_traces(self):
+        rng = random.Random(73041)
+        for _ in range(24):
+            records = [(rng.choice(list(range(1, 14)) + [255]),
+                        rng.randrange(256)) for _ in range(128)]
+            self.assert_trace(records + [(4, 0), (5, 0)])
+
+
+if __name__ == "__main__":
+    unittest.main()
